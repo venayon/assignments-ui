@@ -27,3 +27,32 @@ export interface CandidateResult {
     answer_selected: Answer;
     result: boolean;
 }
+
+export interface QuizInfo {
+    assignmentId: string;
+    assignmentName: string;
+    level: Assignment["level"];
+    totalQuestions: number;
+    passPercent: number;
+}
+
+export interface CandidateQuestion {
+    question_id: string;
+    category: string;
+    question: string;
+    choice: QuestionInput["choice"];
+    answer?: Answer;
+    answer_selected?: Answer;
+    result?: boolean;
+}
+
+export interface QuizAttempt extends QuizInfo {
+    attemptId: string;
+    candidateid: string;
+    startedAt: string;
+    submittedAt?: string;
+    correctAnswers?: number;
+    scorePercent?: number;
+    passed?: boolean;
+    questions: CandidateQuestion[];
+}

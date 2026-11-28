@@ -48,7 +48,7 @@ export const assignmentUpdateSchema = assignmentCreateSchema
         message: "At least one assignment field must be provided",
     });
 
-export const resultSubmissionSchema = z
+export const legacyResultSubmissionSchema = z
     .object({
         candidateid: z.string().trim().min(1),
         assignmentId: z.string().trim().min(1),
@@ -71,6 +71,19 @@ export const resultSubmissionSchema = z
     })
     .strict();
 
+export const attemptCreateSchema = z.object({
+    candidateid: z.string().trim().min(1),
+    assignmentId: z.string().trim().min(1)
+}).strict();
+
+export const resultSubmissionSchema = z.union([
+    z.object({
+        attemptId: z.string().trim().min(1),
+        answers: legacyResultSubmissionSchema.shape.answers
+    }).strict(),
+    legacyResultSubmissionSchema
+]);
+
 export const questionQuerySchema = z
     .object({
         category: z.string().optional(),
@@ -82,5 +95,6 @@ export const resultQuerySchema = z
     .object({
         candidateid: z.string().optional(),
         assignmentId: z.string().optional(),
+        attemptId: z.string().optional(),
     })
     .strict();

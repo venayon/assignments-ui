@@ -356,6 +356,48 @@ button.primary:hover {
     overflow-wrap: anywhere;
 }
 
+.quiz-actions {
+    margin-top: 2rem;
+}
+
+.result-summary {
+    padding: 1.5rem;
+    border-left: 5px solid #1d70b8;
+    background: #f3f2f1;
+    margin-bottom: 2rem;
+    overflow-wrap: anywhere;
+}
+
+.score {
+    font-weight: 700;
+    font-size: 1.75rem;
+    margin-block: 0.75rem;
+}
+
+.answer-review {
+    border-top: 1px solid #b1b4b6;
+    padding-block: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+.answer-review h3 {
+    margin-top: 0;
+    font-size: 1.25rem;
+}
+
+.review-choices {
+    padding-left: 1.5rem;
+}
+
+.review-choices li {
+    margin-bottom: 0.5rem;
+}
+
+input.share-link {
+    min-width: 16rem;
+    margin-top: 0.75rem;
+}
+
 .skip-link {
     position: absolute;
     left: 1rem;

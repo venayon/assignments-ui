@@ -121,7 +121,12 @@ export default function Assignments() {
                                             <td><Link
                                                 to={`/assignments/${encodeURIComponent(assignment.assignmentId)}/run`}
                                                 aria-label={`Start Quiz: ${assignment.assignmentName}`}>Start
-                                                Quiz</Link></td>
+                                                Quiz</Link>
+                                                <input className="share-link" type="text" readOnly
+                                                       aria-label={`Quiz link for ${assignment.assignmentName}`}
+                                                       value={`${window.location.origin}/assignments/${encodeURIComponent(assignment.assignmentId)}/run`}
+                                                       onFocus={(event) => event.currentTarget.select()}/>
+                                            </td>
                                         </tr>
                                     ))}
                                     </tbody>

@@ -18,8 +18,8 @@ This project is being built in six iterations. Iterations 1, 2, 3, 4 and 5 are i
 - Playwright Chromium tests for dashboard counts, navigation, filtering, persisted status changes, deletion and errors.
 
 Open the frontend at <http://localhost:5173>. Create questions at <http://localhost:5173/questions/new> and manage
-assignments at <http://localhost:5173/assignments>. Taking a quiz is reserved for iteration 6. The Start Quiz links
-currently open an availability message with a link back to the assignments page.
+assignments at <http://localhost:5173/assignments>. Iteration 5 has been extended with the requested candidate quiz,
+80% pass mark, read-only result review and saved attempt snapshots. Start Quiz links now open the candidate flow.
 
 Iteration 4 adds a controlled question form with required-field validation, whitespace trimming, correct-answer radio
 buttons, a saving state, API error messages and a creation confirmation. Question IDs are generated automatically on the
@@ -31,7 +31,8 @@ level, and choose one or more active questions. Inactive questions are omitted f
 checks that every selected question is still active when the assignment is saved.
 
 The dashboard counts each stored answer in `candidate_results` as one submission. A completed quiz with three answers
-therefore adds three submissions; the current schema has no separate quiz-attempt record.
+therefore adds three submissions. `quiz_attempts` separately groups each candidate's attempt and retains the presented
+question snapshots and final score.
 
 ## Technologies
 
@@ -69,7 +70,7 @@ therefore adds three submissions; the current schema has no separate quiz-attemp
 - **Protect assignment references:** assignments can only contain existing active questions, and a question used by an
   assignment cannot be deleted.
 - **Require complete quiz submissions:** a result submission must provide exactly one answer for every question in its
-  assignment. The response includes correct-answer count and score percentage; no pass/fail threshold is configured yet.
+  assignment. The response includes correct-answer count, score percentage and an 80% pass/fail decision.
 - **Use Playwright for API-level checks:** tests verify behavior over HTTP and do not require a browser UI.
 - **Publish an OpenAPI document and Swagger UI:** the API contract is available at `/api/openapi.json`, and `/api/docs`
   renders it with interactive request controls.
@@ -445,9 +446,9 @@ npm test
 
 Open <http://localhost:5173/assignments> from the main navigation or the dashboard's **View assignments** link. The
 table
-shows each assignment's ID, name, level, question count and Start Quiz link. The quiz route currently shows an
-availability
-message; the interactive quiz will be implemented in iteration 6.
+shows each assignment's ID, name, level, question count, Start Quiz link and a read-only share-link field. Select and
+copy
+the share-link field to send only the candidate quiz URL.
 
 To create an assignment, enter a unique assignment ID (for example `ASN-002`) and a name, select **Beginner**,
 **Intermediate** or **Advanced**, and check at least one active question. You can select several questions and uncheck
@@ -495,3 +496,94 @@ npm run test:report
 
 The creation test attaches desktop and mobile screenshots with selected questions, in addition to the general page
 screenshots. The tests create and clean up their own questions and assignments; they do not change the seeded records.
+
+## Candidate quiz and saved results (iteration 5 extension)
+
+Share the assignment's **Start Quiz** URL, for example `http://localhost:5173/assignments/ASN-001/run`. The candidate
+page has no management navigation or links to the question bank. Enter a candidate ID and start the quiz. Questions
+appear one at a time; Previous and Next preserve selections while the page remains open. Every question must be answered
+before submission. Reloading an unfinished attempt keeps its identity and question snapshot but clears unsent
+selections.
+
+The backend grades the saved answer key with an **80% pass mark**. Exactly four correct answers out of five pass; three
+out of five fail. The pass decision uses the exact fraction rather than the displayed percentage rounded to two
+decimals.
+The result shows the score, pass/fail, candidate ID and a read-only review of every question, all four choices, the
+selected answer, the correct answer and Correct/Wrong. There are no answer-edit or resubmit controls after completion.
+
+Each attempt receives a unique ID. Its URL contains `?attempt=...`; save that URL to return to the same result after a
+reload. Repeated candidate attempts are separate. Retrying a submitted attempt returns the original result, even if a
+different answer payload is sent. A single MongoDB document update locks the result; per-question records are written
+with idempotent upserts so retrying does not create duplicates and can repair an interrupted per-question write.
+
+### What is saved
+
+- **`quiz_attempts`:** one document per attempt, with candidate ID, assignment ID/name/level, start and submission
+  times,
+  pass percentage, score and pass/fail. All presented questions, categories, four choice texts and answer keys are
+  copied when the candidate starts. Selected answers and correctness are added on submission. Subsequent edits or
+  deletion of the source question/assignment do not rewrite the saved attempt.
+- **`candidate_results`:** one record per submitted question, containing the attempt ID, candidate/assignment details,
+  question text/category, all four choices, selected answer, saved correct answer, correctness, timestamp, score,
+  pass percentage and pass/fail. Older records are left unchanged; their missing historical snapshots cannot be
+  restored.
+
+These saved values support later reference or re-evaluation without relying on the current question bank. The result
+page displays the original grading decision; no regrading interface has been added.
+
+### Candidate APIs
+
+| Method | Route                                 | Purpose                                                                                                            |
+|--------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| GET    | `/api/assignments/:assignmentId/quiz` | Candidate quiz name, level, question count and pass mark.                                                          |
+| POST   | `/api/attempts`                       | Start with `{candidateid, assignmentId}`; save snapshots and return questions without the answer key.              |
+| GET    | `/api/attempts/:attemptId`            | Resume an unfinished attempt or read its completed result. Correct answers are withheld until submission.          |
+| POST   | `/api/results`                        | Submit `{attemptId, answers: [{question_id, answer_selected}]}`; the server grades its stored snapshot.            |
+| GET    | `/api/results?attemptId=...`          | Retrieve the per-question saved records for one attempt.                                                           |
+| DELETE | `/api/attempts/:attemptId`            | Maintenance/test cleanup of an attempt and its per-question results. No deletion controls are shown to candidates. |
+
+The legacy result-submission body with `candidateid` and `assignmentId` remains supported and now stores question
+snapshots
+at submission time, plus the 80% pass decision. Candidate links use the new snapshot-at-start flow.
+
+Candidate layout isolation is not authentication: management APIs and routes still have no access controls. `localhost`
+links work only on the same machine; remote candidates need a reachable deployment/host. No links have been sent to
+anyone.
+
+Files added/updated include `frontend/src/TakeQuiz.tsx`, `App.tsx`, `Assignments.tsx`, `types.ts`, `api.ts`,
+`index.css`,
+`backend/src/models.ts`, `routes.ts`, `validation.ts`, `openapi.ts`, `tests/quiz.api.spec.ts`, `tests/quiz.gui.spec.ts`
+and
+the existing assignment navigation test. No dependencies are added.
+
+Key concepts:
+
+- **State dictionaries:** `Record<string, Answer>` maps question IDs to selected answer keys, like a Java `Map<String,
+  Answer>` or a Python dictionary. React re-renders when a copied dictionary is set.
+- **Snapshots:** copying the presented question and answer data into an attempt is like storing a Java DTO or Python
+  dictionary copy for an audit record; future source edits do not change it.
+- **Idempotent submission:** an atomic MongoDB update finalizes an unfinished attempt once. Repeating the request reads
+  that final result; per-question upserts insert only missing records and never overwrite the saved answer.
+
+From the project root:
+
+```bash
+docker compose up --build -d
+cd tests
+npm ci
+npx playwright install chromium
+npm test
+```
+
+From `tests`, run only the candidate API/GUI checks, watch the candidate flow in installed Chrome, or view screenshots:
+
+```bash
+npm test -- quiz.api.spec.ts quiz.gui.spec.ts
+npm run test:chrome -- quiz.gui.spec.ts
+npm run test:report
+```
+
+The multi-step candidate GUI tests allow 60 seconds per test to support the configured visible-browser slowdown. The
+passing flow captures desktop and mobile result screenshots, verifies DB records, edits a source question and reloads
+the result to confirm that its saved review is unchanged. API tests cover 80%/60%, incomplete/duplicate/foreign answers,
+client-supplied grading fields, source deletion, repeated/concurrent submissions and repairing missing answer records.

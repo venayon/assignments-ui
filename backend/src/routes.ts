@@ -1,10 +1,12 @@
 import {randomUUID} from "node:crypto";
 import {Router} from "express";
 import {isValidObjectId} from "mongoose";
-import {AssignmentModel, CandidateResultModel, QuestionModel,} from "./models.js";
+import type {QuizAttempt, QuizQuestion} from "./models.js";
+import {AssignmentModel, CandidateResultModel, QuestionModel, QuizAttemptModel} from "./models.js";
 import {
     assignmentCreateSchema,
     assignmentUpdateSchema,
+    attemptCreateSchema,
     questionCreateSchema,
     questionQuerySchema,
     questionUpdateSchema,
@@ -13,6 +15,108 @@ import {
 } from "./validation.js";
 
 export const apiRouter = Router();
+
+const passPercent = 80;
+
+function publicAttempt(attempt: QuizAttempt) {
+    return {
+        attemptId: attempt.attemptId, candidateid: attempt.candidateid,
+        assignmentId: attempt.assignmentId, assignmentName: attempt.assignmentName,
+        level: attempt.level, passPercent: attempt.passPercent,
+        startedAt: attempt.startedAt, submittedAt: attempt.submittedAt,
+        totalQuestions: attempt.questions.length, correctAnswers: attempt.correctAnswers,
+        scorePercent: attempt.scorePercent, passed: attempt.passed,
+        questions: attempt.questions.map(({answer, ...question}) =>
+            attempt.submittedAt ? {...question, answer} : question)
+    };
+}
+
+function gradeQuestions(questions: QuizQuestion[], answers: {
+    question_id: string;
+    answer_selected: QuizQuestion["answer"]
+}[]) {
+    const selected = new Map(answers.map((answer) => [answer.question_id, answer.answer_selected]));
+    return questions.map((question) => ({
+        ...question, answer_selected: selected.get(question.question_id)!,
+        result: selected.get(question.question_id) === question.answer
+    }));
+}
+
+async function storeAttemptResults(attempt: QuizAttempt): Promise<void> {
+    await CandidateResultModel.bulkWrite(attempt.questions.map((question) => ({
+        updateOne: {
+            filter: {attemptId: attempt.attemptId, question_id: question.question_id},
+            update: {
+                $setOnInsert: {
+                    candidateid: attempt.candidateid, assignmentId: attempt.assignmentId, attemptId: attempt.attemptId,
+                    assignmentName: attempt.assignmentName, level: attempt.level, submittedAt: attempt.submittedAt,
+                    question_id: question.question_id, category: question.category, question: question.question,
+                    choice: question.choice, correct_answer: question.answer,
+                    answer_selected: question.answer_selected, result: question.result,
+                    scorePercent: attempt.scorePercent, passPercent: attempt.passPercent, passed: attempt.passed
+                }
+            }, upsert: true
+        }
+    })));
+}
+
+apiRouter.get("/assignments/:assignmentId/quiz", async (request, response) => {
+    const assignment = await AssignmentModel.findOne({assignmentId: request.params.assignmentId});
+    if (!assignment) {
+        response.status(404).json({error: "Assignment not found"});
+        return;
+    }
+    response.json({
+        assignmentId: assignment.assignmentId, assignmentName: assignment.assignmentName,
+        level: assignment.level, totalQuestions: assignment.questionIds.length, passPercent
+    });
+});
+
+apiRouter.post("/attempts", async (request, response) => {
+    const input = attemptCreateSchema.parse(request.body);
+    const assignment = await AssignmentModel.findOne({assignmentId: input.assignmentId});
+    if (!assignment) {
+        response.status(404).json({error: "Assignment not found"});
+        return;
+    }
+    const questions = await QuestionModel.find({question_id: {$in: assignment.questionIds}}).lean();
+    if (questions.length !== assignment.questionIds.length || questions.length === 0) {
+        response.status(409).json({error: "An assignment question no longer exists"});
+        return;
+    }
+    const byId = new Map(questions.map((question) => [question.question_id, question]));
+    const snapshot = assignment.questionIds.map((id) => {
+        const question = byId.get(id)!;
+        return {
+            question_id: id, category: question.category, question: question.question,
+            choice: question.choice, answer: question.answer
+        };
+    });
+    const attempt = await QuizAttemptModel.create({
+        attemptId: randomUUID(), ...input, assignmentName: assignment.assignmentName,
+        level: assignment.level, passPercent, startedAt: new Date(), questions: snapshot
+    });
+    response.status(201).json(publicAttempt(attempt.toObject()));
+});
+
+apiRouter.get("/attempts/:attemptId", async (request, response) => {
+    const attempt = await QuizAttemptModel.findOne({attemptId: request.params.attemptId}).lean();
+    if (!attempt) {
+        response.status(404).json({error: "Quiz attempt not found"});
+        return;
+    }
+    response.json(publicAttempt(attempt));
+});
+
+apiRouter.delete("/attempts/:attemptId", async (request, response) => {
+    const attempt = await QuizAttemptModel.findOneAndDelete({attemptId: request.params.attemptId});
+    if (!attempt) {
+        response.status(404).json({error: "Quiz attempt not found"});
+        return;
+    }
+    await CandidateResultModel.deleteMany({attemptId: attempt.attemptId});
+    response.status(204).end();
+});
 
 apiRouter.get("/questions", async (request, response) => {
     const query = questionQuerySchema.parse(request.query);
@@ -179,6 +283,44 @@ apiRouter.delete("/results/:resultId", async (request, response) => {
 
 apiRouter.post("/results", async (request, response) => {
     const submission = resultSubmissionSchema.parse(request.body);
+    if ("attemptId" in submission) {
+        const attempt = await QuizAttemptModel.findOne({attemptId: submission.attemptId}).lean();
+        if (!attempt) {
+            response.status(404).json({error: "Quiz attempt not found"});
+            return;
+        }
+        if (attempt.submittedAt) {
+            await storeAttemptResults(attempt);
+            response.json(publicAttempt(attempt));
+            return;
+        }
+        const expected = new Set(attempt.questions.map((question) => question.question_id));
+        if (submission.answers.length !== expected.size || submission.answers.some((answer) => !expected.has(answer.question_id))) {
+            response.status(400).json({error: "Submit exactly one answer for every question in the assignment"});
+            return;
+        }
+        const questions = gradeQuestions(attempt.questions, submission.answers);
+        const correctAnswers = questions.filter((question) => question.result).length;
+        const submittedAt = new Date();
+        const scorePercent = Math.round(correctAnswers / questions.length * 10000) / 100;
+        const passed = correctAnswers * 100 >= attempt.passPercent * questions.length;
+        const saved = await QuizAttemptModel.findOneAndUpdate({
+            attemptId: attempt.attemptId, submittedAt: {$exists: false}
+        }, {$set: {questions, correctAnswers, submittedAt, scorePercent, passed}}, {new: true}).lean();
+        if (!saved) {
+            const completed = await QuizAttemptModel.findOne({attemptId: attempt.attemptId}).lean();
+            if (!completed) {
+                response.status(404).json({error: "Quiz attempt not found"});
+                return;
+            }
+            await storeAttemptResults(completed);
+            response.json(publicAttempt(completed));
+            return;
+        }
+        await storeAttemptResults(saved);
+        response.status(201).json(publicAttempt(saved));
+        return;
+    }
     const assignment = await AssignmentModel.findOne({
         assignmentId: submission.assignmentId,
     });
@@ -205,7 +347,7 @@ apiRouter.post("/results", async (request, response) => {
 
     const questions = await QuestionModel.find({
         question_id: {$in: submittedQuestionIds},
-    }).select({question_id: 1, answer: 1});
+    }).lean();
     if (questions.length !== expectedQuestionIds.size) {
         response.status(409).json({
             error: "An assignment question no longer exists",
@@ -213,13 +355,12 @@ apiRouter.post("/results", async (request, response) => {
         return;
     }
 
-    const correctAnswers = new Map(
-        questions.map((question) => [question.question_id, question.answer]),
-    );
-    const gradedAnswers = submission.answers.map((answer) => ({
-        ...answer,
-        result: correctAnswers.get(answer.question_id) === answer.answer_selected,
-    }));
+    const gradedAnswers = gradeQuestions(questions, submission.answers);
+    const correctCount = gradedAnswers.filter((answer) => answer.result).length;
+    const scorePercent = Math.round(correctCount / gradedAnswers.length * 10000) / 100;
+    const passed = correctCount * 100 >= passPercent * gradedAnswers.length;
+    const attemptId = randomUUID();
+    const submittedAt = new Date();
     const savedResults = await CandidateResultModel.insertMany(
         gradedAnswers.map((answer) => ({
             candidateid: submission.candidateid,
@@ -227,16 +368,18 @@ apiRouter.post("/results", async (request, response) => {
             question_id: answer.question_id,
             answer_selected: answer.answer_selected,
             result: answer.result,
+            attemptId, submittedAt, assignmentName: assignment.assignmentName, level: assignment.level,
+            question: answer.question, category: answer.category, choice: answer.choice,
+            correct_answer: answer.answer, scorePercent, passPercent, passed,
         })),
     );
 
-    const correctCount = gradedAnswers.filter((answer) => answer.result).length;
     response.status(201).json({
         candidateid: submission.candidateid,
         assignmentId: submission.assignmentId,
         totalQuestions: gradedAnswers.length,
         correctAnswers: correctCount,
-        scorePercent: Math.round((correctCount / gradedAnswers.length) * 100),
+        attemptId, submittedAt, scorePercent, passPercent, passed,
         results: savedResults,
     });
 });

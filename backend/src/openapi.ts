@@ -246,11 +246,66 @@ export const openApiDocument = {
                 },
             },
         },
+        "/api/assignments/{assignmentId}/quiz": {
+            get: {
+                tags: ["Assignments"], summary: "Get candidate quiz details without answers",
+                parameters: [{name: "assignmentId", in: "path", required: true, schema: {type: "string"}}],
+                responses: {
+                    "200": {
+                        description: "Quiz details",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizInfo"}}}
+                    },
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/api/attempts": {
+            post: {
+                tags: ["Results"], summary: "Start a quiz and save the presented questions and answer key",
+                requestBody: {
+                    required: true, content: {
+                        "application/json": {
+                            schema: {
+                                type: "object", required: ["candidateid", "assignmentId"], additionalProperties: false,
+                                properties: {candidateid: {type: "string"}, assignmentId: {type: "string"}}
+                            }
+                        }
+                    }
+                },
+                responses: {
+                    "201": {
+                        description: "Attempt snapshot created; correct answers withheld",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
+                    "400": {$ref: "#/components/responses/ValidationError"},
+                    "404": {$ref: "#/components/responses/NotFound"},
+                    "409": {$ref: "#/components/responses/Conflict"}
+                }
+            }
+        },
+        "/api/attempts/{attemptId}": {
+            parameters: [{name: "attemptId", in: "path", required: true, schema: {type: "string"}}],
+            get: {
+                tags: ["Results"], summary: "Resume a quiz or read its immutable result and snapshots",
+                responses: {
+                    "200": {
+                        description: "Attempt; correct answers appear only after submission",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            },
+            delete: {
+                tags: ["Results"], summary: "Delete an attempt and its per-question result records",
+                responses: {"204": {description: "Attempt deleted"}, "404": {$ref: "#/components/responses/NotFound"}}
+            }
+        },
         "/api/results": {
             get: {
                 tags: ["Results"],
                 summary: "List stored results",
                 parameters: [
+                    {name: "attemptId", in: "query", schema: {type: "string"}},
                     {
                         name: "candidateid",
                         in: "query",
@@ -281,7 +336,7 @@ export const openApiDocument = {
                 tags: ["Results"],
                 summary: "Grade and store an assignment submission",
                 description:
-                    "Submit exactly one answer for every question in the assignment.",
+                    "Candidates submit attemptId and exactly one answer per saved question. Grading uses the server snapshot with an 80 percent pass mark. Completed attempts return the original result. The legacy candidateid/assignmentId payload is also supported.",
                 requestBody: {
                     required: true,
                     content: {
@@ -291,11 +346,15 @@ export const openApiDocument = {
                     },
                 },
                 responses: {
+                    "200": {
+                        description: "Previously submitted attempt; result unchanged",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
                     "201": {
                         description: "Submission graded and stored",
                         content: {
                             "application/json": {
-                                schema: {$ref: "#/components/schemas/GradedSubmission"},
+                                schema: {oneOf: [{$ref: "#/components/schemas/GradedSubmission"}, {$ref: "#/components/schemas/QuizAttempt"}]},
                             },
                         },
                     },
@@ -438,7 +497,7 @@ export const openApiDocument = {
                     answer_selected: {type: "string", enum: ["a", "b", "c", "d"]},
                 },
             },
-            ResultSubmission: {
+            LegacyResultSubmission: {
                 type: "object",
                 required: ["candidateid", "assignmentId", "answers"],
                 properties: {
@@ -450,6 +509,55 @@ export const openApiDocument = {
                         items: {$ref: "#/components/schemas/ResultAnswer"},
                     },
                 },
+            },
+            ResultSubmission: {
+                oneOf: [{$ref: "#/components/schemas/LegacyResultSubmission"}, {
+                    type: "object", required: ["attemptId", "answers"], additionalProperties: false,
+                    properties: {
+                        attemptId: {type: "string"},
+                        answers: {type: "array", minItems: 1, items: {$ref: "#/components/schemas/ResultAnswer"}}
+                    }
+                }]
+            },
+            QuizInfo: {
+                type: "object", required: ["assignmentId", "assignmentName", "level", "totalQuestions", "passPercent"],
+                properties: {
+                    assignmentId: {type: "string"}, assignmentName: {type: "string"},
+                    level: {type: "string", enum: ["Beginner", "Intermediate", "Advanced"]},
+                    totalQuestions: {type: "integer"}, passPercent: {type: "number", enum: [80]}
+                }
+            },
+            QuizAttempt: {
+                allOf: [{$ref: "#/components/schemas/QuizInfo"}, {
+                    type: "object", required: ["attemptId", "candidateid", "startedAt", "questions"],
+                    properties: {
+                        attemptId: {type: "string"},
+                        candidateid: {type: "string"},
+                        startedAt: {type: "string", format: "date-time"},
+                        submittedAt: {type: "string", format: "date-time"},
+                        correctAnswers: {type: "integer"},
+                        scorePercent: {type: "number"},
+                        passed: {type: "boolean"},
+                        questions: {
+                            type: "array", items: {
+                                type: "object", required: ["question_id", "category", "question", "choice"],
+                                properties: {
+                                    question_id: {type: "string"},
+                                    category: {type: "string"},
+                                    question: {type: "string"},
+                                    choice: {$ref: "#/components/schemas/Choice"},
+                                    answer: {
+                                        type: "string",
+                                        enum: ["a", "b", "c", "d"],
+                                        description: "Withheld until submitted"
+                                    },
+                                    answer_selected: {type: "string", enum: ["a", "b", "c", "d"]},
+                                    result: {type: "boolean"}
+                                }
+                            }
+                        }
+                    }
+                }]
             },
             CandidateResult: {
                 type: "object",
@@ -467,6 +575,17 @@ export const openApiDocument = {
                     question_id: {type: "string"},
                     answer_selected: {type: "string", enum: ["a", "b", "c", "d"]},
                     result: {type: "boolean"},
+                    attemptId: {type: "string"},
+                    assignmentName: {type: "string"},
+                    level: {type: "string"},
+                    category: {type: "string"},
+                    question: {type: "string"},
+                    choice: {$ref: "#/components/schemas/Choice"},
+                    correct_answer: {type: "string", enum: ["a", "b", "c", "d"]},
+                    submittedAt: {type: "string", format: "date-time"},
+                    scorePercent: {type: "number"},
+                    passPercent: {type: "number"},
+                    passed: {type: "boolean"},
                 },
             },
             GradedSubmission: {
@@ -484,7 +603,9 @@ export const openApiDocument = {
                     assignmentId: {type: "string"},
                     totalQuestions: {type: "integer"},
                     correctAnswers: {type: "integer"},
-                    scorePercent: {type: "integer", minimum: 0, maximum: 100},
+                    scorePercent: {type: "number", minimum: 0, maximum: 100},
+                    attemptId: {type: "string"}, submittedAt: {type: "string", format: "date-time"},
+                    passPercent: {type: "number", enum: [80]}, passed: {type: "boolean"},
                     results: {
                         type: "array",
                         items: {$ref: "#/components/schemas/CandidateResult"},

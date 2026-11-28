@@ -1,0 +1,7 @@
+cd backend && npm run build
+
+cd tests && npm test
+
+docker compose up --build -d
+
+curl --fail --silent --show-error http://localhost:3001/api/docs/ | head -c 300

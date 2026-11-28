@@ -2,7 +2,11 @@
   "name": "assignments-playwright-tests",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:chrome": "playwright test --config=playwright.chrome.config.ts",
+    "test:chrome:debug": "playwright test --config=playwright.chrome.config.ts --debug",
+    "test:chrome:ui": "playwright test --config=playwright.chrome.config.ts --ui",
+    "test:report": "playwright show-report"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"

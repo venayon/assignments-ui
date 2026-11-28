@@ -5,3 +5,18 @@ cd tests && npm test
 docker compose up --build -d
 
 curl --fail --silent --show-error http://localhost:3001/api/docs/ | head -c 300
+
+========================================================================
+
+docker compose up --build -d
+cd tests
+npm ci
+npx playwright install chromium
+npm test
+========================================================================
+Watch only iteration 4 tests in Chrome:
+npm run test:chrome -- create-question.gui.spec.ts
+========================================================================
+Step through question creation or review screenshots:
+npm run test:chrome:debug -- create-question.gui.spec.ts --grep "creates a trimmed active question"
+npm run test:report

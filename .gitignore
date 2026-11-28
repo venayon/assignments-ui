@@ -25,6 +25,10 @@ pnpm-debug.log*
 coverage/
 .nyc_output/
 
+# Playwright artifacts
+test-results/
+playwright-report/
+
 # Editor / OS
 .vscode/
 .idea/

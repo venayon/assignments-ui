@@ -1,0 +1,63 @@
+import type {Assignment, CandidateResult, Question, QuestionInput} from "./types";
+
+async function checkResponse(response: Response): Promise<void> {
+    if (response.ok) return;
+
+    let message = `Request failed (${response.status})`;
+    const body: unknown = await response.json().catch(() => null);
+    if (
+        typeof body === "object" && body !== null &&
+        "error" in body && typeof body.error === "string"
+    ) {
+        message = body.error;
+    }
+    throw new Error(message);
+}
+
+export async function getQuestions(signal?: AbortSignal): Promise<Question[]> {
+    const response = await fetch("/api/questions", {signal});
+    await checkResponse(response);
+    return response.json();
+}
+
+export async function createQuestion(question: QuestionInput): Promise<Question> {
+    const response = await fetch("/api/questions", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(question)
+    });
+    await checkResponse(response);
+    return response.json();
+}
+
+export async function getAssignments(signal?: AbortSignal): Promise<Assignment[]> {
+    const response = await fetch("/api/assignments", {signal});
+    await checkResponse(response);
+    return response.json();
+}
+
+export async function getResults(signal?: AbortSignal): Promise<CandidateResult[]> {
+    const response = await fetch("/api/results", {signal});
+    await checkResponse(response);
+    return response.json();
+}
+
+export async function setQuestionActive(
+    questionId: string,
+    active: boolean
+): Promise<Question> {
+    const response = await fetch(`/api/questions/${encodeURIComponent(questionId)}`, {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({active})
+    });
+    await checkResponse(response);
+    return response.json();
+}
+
+export async function deleteQuestion(questionId: string): Promise<void> {
+    const response = await fetch(`/api/questions/${encodeURIComponent(questionId)}`, {
+        method: "DELETE"
+    });
+    await checkResponse(response);
+}

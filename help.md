@@ -2,7 +2,7 @@
 
 ## Current status
 
-This project is being built in six iterations. Iterations 1, 2, 3 and 4 are implemented:
+This project is being built in six iterations. Iterations 1, 2, 3, 4 and 5 are implemented:
 
 - A Node.js and TypeScript backend using Express, Mongoose, and Zod.
 - MongoDB 7, connected through Mongoose, with seeded sample questions and an assignment.
@@ -17,13 +17,18 @@ This project is being built in six iterations. Iterations 1, 2, 3 and 4 are impl
 - A question bank at `/questions` with category filtering, status toggles and deletion.
 - Playwright Chromium tests for dashboard counts, navigation, filtering, persisted status changes, deletion and errors.
 
-Open the frontend at <http://localhost:5173>. Create questions at <http://localhost:5173/questions/new>. Assignment
-management and the quiz flow are reserved for iterations 5 and 6.
+Open the frontend at <http://localhost:5173>. Create questions at <http://localhost:5173/questions/new> and manage
+assignments at <http://localhost:5173/assignments>. Taking a quiz is reserved for iteration 6. The Start Quiz links
+currently open an availability message with a link back to the assignments page.
 
 Iteration 4 adds a controlled question form with required-field validation, whitespace trimming, correct-answer radio
 buttons, a saving state, API error messages and a creation confirmation. Question IDs are generated automatically on the
 server. Category is a single-select dropdown containing Java, Python, TypeScript, React and General. Tests cover
 validation, automatic IDs, category selection, creation and database persistence, and retrying after server errors.
+
+Iteration 5 adds the assignment list and a controlled creation form. Enter a unique assignment ID and name, select a
+level, and choose one or more active questions. Inactive questions are omitted from the checkboxes. The backend also
+checks that every selected question is still active when the assignment is saved.
 
 The dashboard counts each stored answer in `candidate_results` as one submission. A completed quiz with three answers
 therefore adds three submissions; the current schema has no separate quiz-attempt record.
@@ -208,7 +213,7 @@ installs Playwright's video recording dependency.
 npm run test:chrome
 ```
 
-This opens visible Chrome windows and runs one test at a time. Browser actions have a 350 ms delay so you can follow
+This opens visible Chrome windows and runs one test at a time. Browser actions have a 1000 ms delay so you can follow
 navigation, filtering, status changes and deletion. The test browser uses a separate temporary profile, so it does not
 use your personal Chrome tabs or login session. Windows close when their test finishes.
 
@@ -246,8 +251,9 @@ npm run test:chrome -- --grep "captures desktop and mobile layouts"
 npm run test:report
 ```
 
-The test saves six screenshots: dashboard, question bank and create question at desktop (`1280 × 900`) and mobile
-(`390 × 844`) sizes. In the report, open the test and expand its attachments to review them. It also checks that these
+The test saves eight screenshots: dashboard, question bank, create question and assignments at desktop (`1280 × 900`)
+and mobile (`390 × 844`) sizes. In the report, open the test and expand its attachments to review them. It also checks
+that these
 pages do not overflow horizontally; the question table scrolls inside its own region on mobile. These screenshots
 support human layout review; there are no screenshot-baseline comparisons yet.
 
@@ -258,7 +264,7 @@ preceding report and results.
 ### Configuration and Selenium equivalents
 
 `tests/playwright.chrome.config.ts` extends the normal configuration with a visible Chrome project. `channel: "chrome"`
-selects Google Chrome, `headless: false` displays it, `workers: 1` runs tests one at a time and `slowMo: 350` slows
+selects Google Chrome, `headless: false` displays it, `workers: 1` runs tests one at a time and `slowMo: 1000` slows
 browser actions. You can edit the delay in this file.
 
 | Selenium concept                 | Playwright equivalent                                                 |
@@ -434,3 +440,58 @@ npm run test:chrome -- create-question.gui.spec.ts
 npm run test:chrome:debug -- create-question.gui.spec.ts --grep "creates a trimmed active question"
 npm test
 ```
+
+## Manage assignments (iteration 5)
+
+Open <http://localhost:5173/assignments> from the main navigation or the dashboard's **View assignments** link. The
+table
+shows each assignment's ID, name, level, question count and Start Quiz link. The quiz route currently shows an
+availability
+message; the interactive quiz will be implemented in iteration 6.
+
+To create an assignment, enter a unique assignment ID (for example `ASN-002`) and a name, select **Beginner**,
+**Intermediate** or **Advanced**, and check at least one active question. You can select several questions and uncheck
+them before saving. Assignment IDs follow the existing API's required field; question IDs remain generated
+automatically.
+After saving, the new assignment appears in the table, a confirmation is shown and the form clears. Reloading the page
+loads the persisted assignment from MongoDB.
+
+The form validates empty or whitespace-only IDs and names, missing levels and empty selections. The fields and submit
+button are disabled while saving. Duplicate IDs or questions that have become inactive produce an error while preserving
+the form values. If no active questions exist, creation is disabled and a link directs you to the question bank.
+
+Files added or updated: `frontend/src/Assignments.tsx`, `api.ts`, `App.tsx`, `Navbar.tsx`, `Dashboard.tsx`, `index.css`,
+`tests/assignments.gui.spec.ts`, the layout checks in `tests/frontend.gui.spec.ts`, and this help file. The existing
+backend
+assignment endpoints are reused and no dependencies are added.
+
+Key concepts:
+
+- **Controlled checkbox arrays:** `questionIds` is a `string[]`, similar to a Java `List<String>` or Python list. Each
+  checkbox uses `checked={questionIds.includes(id)}`. Adding with spread or removing with `filter` produces a new array
+  for React to render.
+- **String unions:** the level state is `Assignment["level"] | ""`. This permits the three valid level values and an
+  empty placeholder; it works like a small Java enum with an explicit unselected state.
+- **Async loading and updates:** `useEffect` loads assignments and questions together with `Promise.all`, then filters
+  out inactive questions. After a successful POST, updating the assignments state adds the saved record to the table.
+
+From the project root, start the containers and run the iteration 5 GUI tests:
+
+```bash
+docker compose up --build -d
+cd tests
+npm ci
+npx playwright install chromium
+npm test -- --project=gui assignments.gui.spec.ts
+```
+
+From `tests`, run all API and GUI tests, watch iteration 5 in Google Chrome, or open the report:
+
+```bash
+npm test
+npm run test:chrome -- assignments.gui.spec.ts
+npm run test:report
+```
+
+The creation test attaches desktop and mobile screenshots with selected questions, in addition to the general page
+screenshots. The tests create and clean up their own questions and assignments; they do not change the seeded records.

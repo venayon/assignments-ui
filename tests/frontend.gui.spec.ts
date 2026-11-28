@@ -179,7 +179,8 @@ test("captures desktop and mobile layouts for visual inspection", async ({page},
         for (const screen of [
             {name: "dashboard", path: "/", heading: "Dashboard", content: "dl"},
             {name: "question-bank", path: "/questions", heading: "Question bank", content: "table"},
-            {name: "create-question", path: "/questions/new", heading: "Create question", content: "form"}
+            {name: "create-question", path: "/questions/new", heading: "Create question", content: "form"},
+            {name: "assignments", path: "/assignments", heading: "Manage assignments", content: "form"}
         ]) {
             await page.goto(screen.path);
             await expect(page.getByRole("heading", {name: screen.heading, exact: true})).toBeVisible();

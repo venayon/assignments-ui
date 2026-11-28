@@ -77,6 +77,11 @@ export default function Dashboard() {
                 <p>Browse questions by category, change their status or delete unused questions.</p>
                 <Link to="/questions">View question bank</Link>
             </section>
+            <section className="next-step" aria-labelledby="assignments-heading">
+                <h2 id="assignments-heading">Manage your assignments</h2>
+                <p>Create an assignment, choose its level and select active questions.</p>
+                <Link to="/assignments">View assignments</Link>
+            </section>
         </>
     );
 }

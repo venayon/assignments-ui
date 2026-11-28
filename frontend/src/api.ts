@@ -36,6 +36,16 @@ export async function getAssignments(signal?: AbortSignal): Promise<Assignment[]
     return response.json();
 }
 
+export async function createAssignment(assignment: Assignment): Promise<Assignment> {
+    const response = await fetch("/api/assignments", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(assignment)
+    });
+    await checkResponse(response);
+    return response.json();
+}
+
 export async function getResults(signal?: AbortSignal): Promise<CandidateResult[]> {
     const response = await fetch("/api/results", {signal});
     await checkResponse(response);

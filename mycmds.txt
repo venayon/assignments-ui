@@ -20,3 +20,22 @@ npm run test:chrome -- create-question.gui.spec.ts
 Step through question creation or review screenshots:
 npm run test:chrome:debug -- create-question.gui.spec.ts --grep "creates a trimmed active question"
 npm run test:report
+
+
+
+issue : 
+all candadiate assinment are saved with same id 
+
+new update : 
+1
+create new view to assign assinament to candiate with email id and perssistan
+with four fields assinamentid (dropdown) , email , expires(calander (dd-mm-yyyy)), sendmail (checkboxes yes and no) 
+persist this data into allocations assinamentid,email,expires,sendmail,createddate
+
+2:
+update collection candidate_results to hold entire candiaates assignment when he submits and or closes in between as one row with entire assinament
+
+3:
+add new view to show all candiates assinament with columns assignmentId,assignmentName,candidateid,level,passPercent,passed,attempt can filter assinament name as drop down 
+when admin clicks on row (candidateid + submittedAt as composite key) display show all question and answers ( same view as candadiate views after submisstion)
+also add functionalty if candiadiate with same emailid+assignmentId attemptcount

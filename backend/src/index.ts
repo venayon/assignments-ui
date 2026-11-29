@@ -4,6 +4,7 @@ import swaggerUi from "swagger-ui-express";
 import {ZodError} from "zod";
 import {openApiDocument} from "./openapi.js";
 import {apiRouter} from "./routes.js";
+import {migrateResults} from "./migrate-results.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -68,6 +69,7 @@ app.use(
 
 async function start(): Promise<void> {
     await mongoose.connect(mongodbUri);
+    await migrateResults();
     app.listen(port, () => {
         console.log(`Backend listening on http://localhost:${port}`);
     });

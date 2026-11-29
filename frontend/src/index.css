@@ -264,7 +264,7 @@ button:disabled {
     margin: -0.25rem 0 0.5rem;
 }
 
-input[type="text"], textarea {
+input[type="text"], input[type="email"], input[type="date"], textarea {
     display: block;
     width: 100%;
     border: 2px solid #0b0c0c;
@@ -358,6 +358,14 @@ button.primary:hover {
 
 .quiz-actions {
     margin-top: 2rem;
+}
+
+.clickable-row {
+    cursor: pointer;
+}
+
+.clickable-row:hover {
+    background: #eef5fb;
 }
 
 .result-summary {

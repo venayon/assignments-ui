@@ -60,18 +60,18 @@ test.describe("quiz snapshot grading", () => {
                 scorePercent: correct * 20, passPercent: 80, passed: correct === 4
             });
             const results = await request.get(`/api/results?attemptId=${attempt.attemptId}`);
-            const saved: {
-                attemptId: string;
-                question: string;
-                choice: object;
-                correct_answer: string;
-                passed: boolean
-            }[] = await results.json();
-            expect(saved).toHaveLength(5);
+            const saved: QuizAttempt[] = await results.json();
+            expect(saved).toHaveLength(1);
             expect(saved[0]).toMatchObject({
-                attemptId: attempt.attemptId, question: "Original question 1",
+                attemptId: attempt.attemptId,
+                passed: correct === 4,
+                attempt: correct === 4 ? 1 : 2
+            });
+            expect(saved[0].questions).toHaveLength(5);
+            expect(saved[0].questions[0]).toMatchObject({
+                question: "Original question 1",
                 choice: {a: "First choice", b: "Second choice", c: "Third choice", d: "Fourth choice"},
-                correct_answer: "a", passed: correct === 4
+                answer: "a"
             });
         }
         expect(attemptIds[0]).not.toBe(attemptIds[1]);
@@ -110,10 +110,7 @@ test.describe("quiz snapshot grading", () => {
         });
         expect(repeated.status()).toBe(200);
         expect(await repeated.json()).toEqual(saved);
-        const rows: { _id: string }[] = await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json();
-        expect((await request.delete(`/api/results/${rows[0]._id}`)).status()).toBe(204);
-        expect((await request.post("/api/results", {data: answerBody})).status()).toBe(200);
-        expect(await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json()).toHaveLength(5);
+        expect(await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json()).toHaveLength(1);
         expect((await request.patch(`/api/attempts/${attempt.attemptId}`, {data: {passed: false}})).status()).toBe(404);
     });
 
@@ -134,7 +131,10 @@ test.describe("quiz snapshot grading", () => {
         const review: QuizAttempt = await (await request.get(`/api/attempts/${attempt.attemptId}`)).json();
         expect(review.submittedAt).toBeUndefined();
         expect(review.questions.every((question) => question.answer === undefined)).toBeTruthy();
-        expect(await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json()).toEqual([]);
+        const drafts: QuizAttempt[] = await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json();
+        expect(drafts).toHaveLength(1);
+        expect(drafts[0].status).toBe("in_progress");
+        expect(drafts[0].questions.every((question) => !question.answer_selected)).toBeTruthy();
     });
 
     test("concurrent submissions finalize once and do not duplicate stored answers", async ({request}) => {
@@ -153,6 +153,6 @@ test.describe("quiz snapshot grading", () => {
             scorePercent: 100,
             passed: true
         });
-        expect(await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json()).toHaveLength(5);
+        expect(await (await request.get(`/api/results?attemptId=${attempt.attemptId}`)).json()).toHaveLength(1);
     });
 });

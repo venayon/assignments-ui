@@ -20,12 +20,14 @@ export interface Assignment {
     questionIds: string[];
 }
 
-export interface CandidateResult {
-    candidateid: string;
+export interface Allocation {
+    allocationId: string;
     assignmentId: string;
-    question_id: string;
-    answer_selected: Answer;
-    result: boolean;
+    assignmentName: string;
+    email: string;
+    expires: string;
+    sendmail: boolean;
+    createddate: string;
 }
 
 export interface QuizInfo {
@@ -34,6 +36,9 @@ export interface QuizInfo {
     level: Assignment["level"];
     totalQuestions: number;
     passPercent: number;
+    allocationId?: string;
+    email?: string;
+    expires?: string;
 }
 
 export interface CandidateQuestion {
@@ -47,9 +52,16 @@ export interface CandidateQuestion {
 }
 
 export interface QuizAttempt extends QuizInfo {
+    _id?: string;
     attemptId: string;
     candidateid: string;
+    attempt: number;
+    attemptCount?: number;
+    status: "in_progress" | "closed" | "submitted";
     startedAt: string;
+    lastSavedAt: string;
+    closedAt?: string;
+    migrationNote?: string;
     submittedAt?: string;
     correctAnswers?: number;
     scorePercent?: number;

@@ -87,15 +87,10 @@ test.describe("candidate quiz", () => {
         await expect(wrong.getByRole("listitem")).toHaveCount(4);
         await expect(wrong).toContainText("Second choice — Your answer");
         await expect(wrong).toContainText("First choice — Correct answer");
-        const rows: {
-            attemptId: string;
-            candidateid: string;
-            result: boolean;
-            choice: object
-        }[] = await (await request.get(`/api/results?attemptId=${attemptId}`)).json();
-        expect(rows).toHaveLength(5);
+        const rows: QuizAttempt[] = await (await request.get(`/api/results?attemptId=${attemptId}`)).json();
+        expect(rows).toHaveLength(1);
         expect(rows.every((row) => row.candidateid === candidateid)).toBeTruthy();
-        expect(rows.filter((row) => row.result)).toHaveLength(4);
+        expect(rows[0].questions.filter((question) => question.result)).toHaveLength(4);
         expect((await request.patch(`/api/questions/${questionIds[0]}`, {
             data: {
                 question: "Edited after the quiz",
@@ -149,7 +144,7 @@ test.describe("candidate quiz", () => {
         await expect(page.getByRole("heading", {name: "Failed", exact: true})).toBeVisible();
         await expect(page.getByText("Score: 60%", {exact: true})).toBeVisible();
         const attemptId = new URL(page.url()).searchParams.get("attempt");
-        expect(await (await request.get(`/api/results?attemptId=${attemptId}`)).json()).toHaveLength(5);
+        expect(await (await request.get(`/api/results?attemptId=${attemptId}`)).json()).toHaveLength(1);
     });
 
     test("invalid candidate links show an error without management navigation", async ({page}) => {

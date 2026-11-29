@@ -92,6 +92,8 @@ export default function Assignments() {
         <>
             <h1>Manage assignments</h1>
             <p className="intro">Build assignments from your active questions and choose a level for each quiz.</p>
+            <p className="hint">For allocated candidates, share their email-specific link from <Link to="/allocations">Allocate
+                assignment</Link>.</p>
             {loading ? <p role="status">Loading assignments…</p> : loadError ? (
                 <p role="alert" className="error">{loadError}. Reload the page to try again.</p>
             ) : (

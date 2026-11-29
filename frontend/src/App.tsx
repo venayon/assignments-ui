@@ -5,6 +5,9 @@ import QuestionBank from "./QuestionBank";
 import CreateQuestion from "./CreateQuestion";
 import Assignments from "./Assignments";
 import TakeQuiz from "./TakeQuiz";
+import Allocations from "./Allocations";
+import CandidateResults from "./CandidateResults";
+import CandidateResultReview from "./CandidateResultReview";
 
 export default function App() {
     const candidatePage = useMatch("/assignments/:id/run");
@@ -22,6 +25,9 @@ export default function App() {
                     <Route path="/questions" element={<QuestionBank/>}/>
                     <Route path="/questions/new" element={<CreateQuestion/>}/>
                     <Route path="/assignments" element={<Assignments/>}/>
+                    <Route path="/allocations" element={<Allocations/>}/>
+                    <Route path="/candidate-results" element={<CandidateResults/>}/>
+                    <Route path="/candidate-results/:attemptId" element={<CandidateResultReview/>}/>
                     <Route path="/assignments/:id/run" element={<TakeQuiz/>}/>
                     <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to dashboard</Link></>}/>
                 </Routes>

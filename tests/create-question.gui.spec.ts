@@ -112,6 +112,17 @@ test.describe("create question", () => {
         for (const input of await page.getByRole("textbox").all()) await expect(input).toHaveValue("");
         for (const radio of await page.getByRole("radio").all()) await expect(radio).not.toBeChecked();
         await page.getByRole("link", {name: "View question bank", exact: true}).click();
+        await page.getByLabel("Filter by category").selectOption("React");
+        const next = page.getByRole("navigation", {name: "Question pagination"}).getByRole("button", {
+            name: "Next",
+            exact: true
+        });
+        while (await page.getByRole("rowheader", {
+            name: created.question_id,
+            exact: true
+        }).count() === 0 && await next.isEnabled()) {
+            await next.click();
+        }
         const row = page.getByRole("row").filter({
             has: page.getByRole("rowheader", {
                 name: created.question_id,
@@ -121,6 +132,13 @@ test.describe("create question", () => {
         await expect(row.getByRole("cell", {name: "Active", exact: true})).toBeVisible();
         await expect(row).toContainText("Which hook adds component state?");
         await page.reload();
+        await page.getByLabel("Filter by category").selectOption("React");
+        while (await page.getByRole("rowheader", {
+            name: created.question_id,
+            exact: true
+        }).count() === 0 && await next.isEnabled()) {
+            await next.click();
+        }
         await expect(row).toBeVisible();
     });
 

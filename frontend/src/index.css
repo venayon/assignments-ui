@@ -132,6 +132,30 @@ h2 {
     margin-block: 1.5rem;
 }
 
+.question-filters, .result-filters, .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+}
+
+.question-filters .filter, .result-filters .filter {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.pagination {
+    margin-top: 1.5rem;
+}
+
+.pagination p {
+    margin: 0;
+}
+
+.pagination button:disabled {
+    cursor: default;
+}
+
 label {
     display: block;
     font-weight: 700;

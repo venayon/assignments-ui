@@ -6,6 +6,8 @@ import type {Question} from "./types";
 export default function QuestionBank() {
     const [questions, setQuestions] = useState<Question[]>([]);
     const [category, setCategory] = useState("");
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [busyId, setBusyId] = useState<string | null>(null);
@@ -66,7 +68,12 @@ export default function QuestionBank() {
     const categories = [...new Set([category, ...questions.map((question) => question.category)])]
         .filter((item) => item !== "")
         .sort();
-    const visibleQuestions = questions.filter((question) => !category || question.category === category);
+    const filteredQuestions = questions.filter((question) => !category || question.category === category);
+    const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / pageSize));
+    // Deleting the last row on a page should display the nearest remaining page.
+    const currentPage = Math.min(page, totalPages);
+    const startIndex = (currentPage - 1) * pageSize;
+    const visibleQuestions = filteredQuestions.slice(startIndex, startIndex + pageSize);
 
     return (
         <>
@@ -77,19 +84,35 @@ export default function QuestionBank() {
             <p role="status" className="notice">{notice}</p>
             {loading ? <p role="status">Loading questions…</p> : (
                 <>
-                    <div className="filter">
-                        <label htmlFor="category">Filter by category</label>
-                        <select id="category" value={category} onChange={(event) => setCategory(event.target.value)}>
-                            <option value="">All categories</option>
-                            {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-                        </select>
+                    <div className="question-filters">
+                        <div className="filter">
+                            <label htmlFor="category">Filter by category</label>
+                            <select id="category" value={category} onChange={(event) => {
+                                setCategory(event.target.value);
+                                setPage(1);
+                            }}>
+                                <option value="">All categories</option>
+                                {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                            </select>
+                        </div>
+                        <div className="filter">
+                            <label htmlFor="page-size">Questions per page</label>
+                            <select id="page-size" value={pageSize} onChange={(event) => {
+                                setPageSize(Number(event.target.value));
+                                setPage(1);
+                            }}>
+                                <option value={10}>10</option>
+                                <option value={25}>25</option>
+                                <option value={50}>50</option>
+                            </select>
+                        </div>
                     </div>
                     {visibleQuestions.length === 0 ? (
                         <p>{error ? "Questions are unavailable. Reload the page to try again." : "No questions found."}</p>
                     ) : (
                         <div className="table-scroll" role="region" aria-label="Question list" tabIndex={0}>
                             <table>
-                                <caption>{visibleQuestions.length} questions{category ? ` in ${category}` : " in all categories"}</caption>
+                                <caption>Showing {startIndex + 1}–{startIndex + visibleQuestions.length} of {filteredQuestions.length} questions{category ? ` in ${category}` : " in all categories"}</caption>
                                 <thead>
                                 <tr>
                                     <th scope="col">ID</th>
@@ -127,6 +150,17 @@ export default function QuestionBank() {
                                 </tbody>
                             </table>
                         </div>
+                    )}
+                    {filteredQuestions.length > 0 && (
+                        <nav className="pagination" aria-label="Question pagination">
+                            <button type="button" disabled={currentPage === 1}
+                                    onClick={() => setPage(currentPage - 1)}>Previous
+                            </button>
+                            <p aria-live="polite" aria-atomic="true">Page {currentPage} of {totalPages}</p>
+                            <button type="button" disabled={currentPage === totalPages}
+                                    onClick={() => setPage(currentPage + 1)}>Next
+                            </button>
+                        </nav>
                     )}
                 </>
             )}

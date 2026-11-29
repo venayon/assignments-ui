@@ -662,7 +662,7 @@ export const openApiDocument = {
                         attempt: {type: "integer"},
                         attemptCount: {
                             type: "integer",
-                            description: "Actual stored attempts for this email/assignment group"
+                            description: "Actual stored attempts across all statuses for this normalized email/assignment group, independent of list filters"
                         },
                         status: {type: "string", enum: ["in_progress", "closed", "submitted"]},
                         startedAt: {type: "string", format: "date-time"},

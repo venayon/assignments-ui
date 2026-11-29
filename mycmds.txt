@@ -37,5 +37,11 @@ update collection candidate_results to hold entire candiaates assignment when he
 
 3:
 add new view to show all candiates assinament with columns assignmentId,assignmentName,candidateid,level,passPercent,passed,attempt can filter assinament name as drop down 
-when admin clicks on row (candidateid + submittedAt as composite key) display show all question and answers ( same view as candadiate views after submisstion)
+when admin clicks on row (candidateid + submittedAt as composite key) display show al
+
+docker compose up -d --build frontend
+cd tests
+npm test -- --project=gui questions-pagination.gui.spec.ts frontend.gui.spec.ts create-question.gui.spec.ts
+npm test -- --project=api api.spec.ts -g 'questions|invalid request' --output=test-results/pagination-api
+npm run test:chrome -- questions-pagination.gui.spec.ts -g 'paginates without' --output=test-results/pagination-chromel question and answers ( same view as candadiate views after submisstion)
 also add functionalty if candiadiate with same emailid+assignmentId attemptcount

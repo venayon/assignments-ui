@@ -371,8 +371,12 @@ apiRouter.delete("/assignments/:assignmentId", async (request, response) => {
 apiRouter.get("/results", async (request, response) => {
     const filter = resultQuerySchema.parse(request.query);
     const results = await CandidateResultModel.find(filter).sort({startedAt: -1, attemptId: 1}).lean();
+    // Count the entire candidate/assignment group even when the list is filtered to one attempt.
+    const countRows = await CandidateResultModel.find({
+        assignmentId: {$in: [...new Set(results.map((result) => result.assignmentId))]}
+    }).select("candidateid email assignmentId").lean();
     const counts = new Map<string, number>();
-    for (const result of results) {
+    for (const result of countRows) {
         const key = candidateKey(result.candidateid, result.email, result.assignmentId);
         counts.set(key, (counts.get(key) ?? 0) + 1);
     }

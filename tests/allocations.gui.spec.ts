@@ -133,6 +133,42 @@ test.describe("allocation and admin candidate review", () => {
         await expect(page.getByText("Score: 100%", {exact: true})).toBeVisible();
     });
 
+    test("displays the full normalized attempt count on every results page with the live API", async ({
+                                                                                                          page,
+                                                                                                          request
+                                                                                                      }) => {
+        for (let index = 0; index < 11; index++) {
+            const response = await request.post("/api/attempts", {
+                data: {
+                    assignmentId, candidateid: index % 2 === 0 ? email : ` ${email.toUpperCase()} `
+                }
+            });
+            expect(response.status()).toBe(201);
+            const saved: QuizAttempt = await response.json();
+            attempts.push(Promise.resolve(saved));
+            expect(saved.attempt).toBe(index + 1);
+        }
+        await page.goto("/candidate-results");
+        await page.getByLabel("Filter by assignment name").selectOption(assignmentId);
+        const pagination = page.getByRole("navigation", {name: "Candidate results pagination"});
+        await expect(pagination).toContainText("Page 1 of 2");
+        await expect(page.locator("tbody tr")).toHaveCount(10);
+        for (const row of await page.locator("tbody tr").all()) {
+            await expect(row.getByRole("cell").nth(6)).toHaveText("11");
+        }
+        await pagination.getByRole("button", {name: "Next", exact: true}).click();
+        await expect(pagination).toContainText("Page 2 of 2");
+        await expect(page.locator("tbody tr")).toHaveCount(1);
+        await expect(page.locator("tbody tr").getByRole("cell").nth(6)).toHaveText("11");
+        const href = await page.locator("tbody tr").getByRole("link").getAttribute("href");
+        const attemptId = href!.split("?")[0].split("/").pop();
+        const response = await request.get(`/api/results?attemptId=${attemptId}`);
+        const rows: QuizAttempt[] = await response.json();
+        expect(rows[0].attemptCount).toBe(11);
+        await page.locator("tbody tr").getByRole("link").click();
+        await expect(page.getByRole("region", {name: "Quiz result"})).toContainText(`Attempt: ${rows[0].attempt}`);
+    });
+
     test("closing a tab preserves its acknowledged answer without a final submission", async ({page, request}) => {
         page.on("response", (response) => {
             if (response.request().method() === "POST" && new URL(response.url()).pathname === "/api/attempts" && response.status() === 201) attempts.push(response.json());

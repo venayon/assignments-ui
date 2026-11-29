@@ -45,7 +45,8 @@
   starting. Legacy records can have missing answer keys/text, explicitly noted during migration.
 - **candidate_attempt_counters:** a small atomic MongoDB counter per normalized email (or legacy candidate identity) and
   assignmentId. Use $inc for attempt numbers; never use countDocuments()+1, timestamps or the assignment ID as a unique
-  attempt ID. Admin attemptCount is the actual number of stored attempts in the email/assignment group.
+  attempt ID. Admin attemptCount is the actual number of stored attempts in the email/assignment group, across all
+  statuses and independent of API filters or the visible page. Deletion reduces the count without renumbering attempts.
 - **Migration history:** app_migrations records completed migrations. candidate_results_legacy backs up old per-question
   rows; quiz_attempts is retained as historical migration input. The startup migration is idempotent, retains backups
   and imports whole attempts before removing backed-up old rows. Do not reset Docker volumes or delete migration backups.
@@ -64,7 +65,9 @@
    candidate-specific copyable link including allocationId.
 6. /candidate-results — Admin table of whole attempts, with assignmentId, assignmentName, candidateid, level,
    passPercent, passed, attempt, attemptCount, status and submittedAt. Filter by assignment name. Clicking a row or its
-   candidate link opens its exact saved attempt.
+   candidate link opens its exact saved attempt. Use the same browser pagination as /questions (10/25/50 attempts,
+   Previous/Next, page and range totals), resetting to page 1 when assignment or page size changes. Explain the
+   difference between the saved attempt number and the group's total attempt count.
 7. /candidate-results/:attemptId — Admin read-only review. Include candidateid + submittedAt in submitted row links as
    composite lookup keys, with unique attemptId as the primary identity. Closed/unfinished rows use their attempt ID and
    saved/start timestamps. Reuse QuizReview for both admin and candidate results.
@@ -92,6 +95,9 @@
 - Keep the existing flat architecture, native fetch, useState/useEffect and single CSS file. No extra dependencies.
 
 ## Execution and Verification
+
+Keep `README.md` as a brief, plain-language guide for business users and interviewers. Describe the main use cases,
+result statuses, attempt counts and current service limitations without requiring knowledge of the technical stack.
 
 Complete one user-requested change batch per turn, including related persistence, UI, migration, tests and AGENTS.md
 updates. Then stop for developer verification. The original six-iteration baseline is implemented; allocation/reporting

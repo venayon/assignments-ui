@@ -189,7 +189,12 @@ test("captures desktop and mobile layouts for visual inspection", async ({page},
             {name: "create-question", path: "/questions/new", heading: "Create question", content: "form"},
             {name: "assignments", path: "/assignments", heading: "Manage assignments", content: "form"},
             {name: "allocations", path: "/allocations", heading: "Allocate assignment", content: "form"},
-            {name: "candidate-results", path: "/candidate-results", heading: "Candidate assignments", content: "select"}
+            {
+                name: "candidate-results",
+                path: "/candidate-results",
+                heading: "Candidate assignments",
+                content: "#result-assignment"
+            }
         ]) {
             await page.goto(screen.path);
             await expect(page.getByRole("heading", {name: screen.heading, exact: true})).toBeVisible();

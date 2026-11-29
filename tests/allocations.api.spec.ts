@@ -96,6 +96,90 @@ test.describe("allocations and whole candidate attempts", () => {
         expect(rows.every((row) => row.attemptCount === 3 && row.questions.length === 2)).toBeTruthy();
     });
 
+    test("attempt counts include the whole normalized candidate group when filtering, closing or deleting attempts", async ({request}) => {
+        const records: QuizAttempt[] = [];
+        for (const candidateid of [email, ` ${email.toUpperCase()} `, email]) {
+            const response = await request.post("/api/attempts", {data: {assignmentId, candidateid}});
+            expect(response.status()).toBe(201);
+            const saved: QuizAttempt = await response.json();
+            attempts.push(saved.attemptId);
+            records.push(saved);
+        }
+        expect(records.map((record) => record.attempt)).toEqual([1, 2, 3]);
+        expect((await request.post(`/api/attempts/${records[1].attemptId}/close`)).status()).toBe(200);
+        expect((await request.post("/api/results", {
+            data: {
+                attemptId: records[0].attemptId,
+                answers: questionIds.map((question_id) => ({question_id, answer_selected: "a"}))
+            }
+        })).status()).toBe(201);
+
+        // A different candidate on the same assignment must have an independent counter.
+        const otherResponse = await request.post("/api/attempts", {
+            data: {
+                assignmentId,
+                candidateid: `other-${email}`
+            }
+        });
+        expect(otherResponse.status()).toBe(201);
+        const other: QuizAttempt = await otherResponse.json();
+        attempts.push(other.attemptId);
+        expect(other.attempt).toBe(1);
+
+        for (const query of [
+            new URLSearchParams({attemptId: records[0].attemptId}),
+            new URLSearchParams({candidateid: email.toUpperCase(), assignmentId}),
+            new URLSearchParams({email: ` ${email.toUpperCase()} `, assignmentId})
+        ]) {
+            const response = await request.get(`/api/results?${query}`);
+            expect(response.status()).toBe(200);
+            const rows: QuizAttempt[] = await response.json();
+            expect(rows.length).toBeGreaterThan(0);
+            expect(rows.every((row) => row.attemptCount === 3)).toBeTruthy();
+        }
+        const allRows: QuizAttempt[] = await (await request.get(`/api/results?assignmentId=${assignmentId}`)).json();
+        expect(allRows.filter((row) => row.email === email).map((row) => row.status).sort())
+            .toEqual(["closed", "in_progress", "submitted"]);
+        expect(allRows.find((row) => row.attemptId === other.attemptId)?.attemptCount).toBe(1);
+
+        expect((await request.delete(`/api/attempts/${records[1].attemptId}`)).status()).toBe(204);
+        attempts.splice(attempts.indexOf(records[1].attemptId), 1);
+        const remaining: QuizAttempt[] = await (await request.get(`/api/results?email=${encodeURIComponent(email)}&assignmentId=${assignmentId}`)).json();
+        expect(remaining).toHaveLength(2);
+        expect(remaining.every((row) => row.attemptCount === 2)).toBeTruthy();
+        expect(remaining.map((row) => row.attempt).sort()).toEqual([1, 3]);
+        const nextResponse = await request.post("/api/attempts", {data: {assignmentId, candidateid: email}});
+        const next: QuizAttempt = await nextResponse.json();
+        attempts.push(next.attemptId);
+        expect(nextResponse.status()).toBe(201);
+        expect(next.attempt).toBe(4);
+        const latest: QuizAttempt[] = await (await request.get(`/api/results?attemptId=${next.attemptId}`)).json();
+        expect(latest[0]).toMatchObject({attempt: 4, attemptCount: 3});
+    });
+
+    test("the same email has separate attempt numbers and counts for different assignments", async ({request}) => {
+        const otherAssignmentId = `${assignmentId}-other`;
+        expect((await request.post("/api/assignments", {
+            data: {
+                assignmentId: otherAssignmentId, assignmentName: "Separate counter", level: "Beginner", questionIds
+            }
+        })).status()).toBe(201);
+        try {
+            for (const id of [assignmentId, otherAssignmentId]) {
+                const response = await request.post("/api/attempts", {data: {assignmentId: id, candidateid: email}});
+                expect(response.status()).toBe(201);
+                const saved: QuizAttempt = await response.json();
+                attempts.push(saved.attemptId);
+                expect(saved.attempt).toBe(1);
+                const rows: QuizAttempt[] = await (await request.get(`/api/results?attemptId=${saved.attemptId}`)).json();
+                expect(rows).toHaveLength(1);
+                expect(rows[0]).toMatchObject({assignmentId: id, attempt: 1, attemptCount: 1});
+            }
+        } finally {
+            expect((await request.delete(`/api/assignments/${otherAssignmentId}`)).status()).toBe(204);
+        }
+    });
+
     test("autosave, close and submission update one whole row and composite review resolves the exact result", async ({request}) => {
         const response = await request.post("/api/attempts", {data: {assignmentId, candidateid: email}});
         const started: QuizAttempt = await response.json();

@@ -132,14 +132,14 @@ h2 {
     margin-block: 1.5rem;
 }
 
-.question-filters, .pagination {
+.question-filters, .result-filters, .pagination {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
 }
 
-.question-filters .filter {
+.question-filters .filter, .result-filters .filter {
     min-width: 0;
     max-width: 100%;
 }

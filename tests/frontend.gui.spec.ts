@@ -32,14 +32,14 @@ test("dashboard displays summary counts and navigates to the question bank", asy
                 assignmentId: "GUI-ASN",
                 question_id: "GUI-1",
                 answer_selected: "a",
-                result: true
+                result: true, status: "submitted"
             },
             {
                 candidateid: "GUI-CAND",
                 assignmentId: "GUI-ASN",
                 question_id: "GUI-2",
                 answer_selected: "b",
-                result: false
+                result: false, status: "submitted"
             }
         ]
     }));
@@ -180,7 +180,9 @@ test("captures desktop and mobile layouts for visual inspection", async ({page},
             {name: "dashboard", path: "/", heading: "Dashboard", content: "dl"},
             {name: "question-bank", path: "/questions", heading: "Question bank", content: "table"},
             {name: "create-question", path: "/questions/new", heading: "Create question", content: "form"},
-            {name: "assignments", path: "/assignments", heading: "Manage assignments", content: "form"}
+            {name: "assignments", path: "/assignments", heading: "Manage assignments", content: "form"},
+            {name: "allocations", path: "/allocations", heading: "Allocate assignment", content: "form"},
+            {name: "candidate-results", path: "/candidate-results", heading: "Candidate assignments", content: "select"}
         ]) {
             await page.goto(screen.path);
             await expect(page.getByRole("heading", {name: screen.heading, exact: true})).toBeVisible();

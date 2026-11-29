@@ -14,6 +14,88 @@ export const openApiDocument = {
         {name: "Results"},
     ],
     paths: {
+        "/api/allocations": {
+            get: {
+                tags: ["Assignments"], summary: "List saved allocations and manual-sharing details",
+                responses: {
+                    "200": {
+                        description: "Allocations",
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "array",
+                                    items: {$ref: "#/components/schemas/Allocation"}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            post: {
+                tags: ["Assignments"], summary: "Allocate an assignment; no email is sent",
+                requestBody: {
+                    required: true,
+                    content: {"application/json": {schema: {$ref: "#/components/schemas/AllocationInput"}}}
+                },
+                responses: {
+                    "201": {
+                        description: "Allocation saved for manual sharing",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/Allocation"}}}
+                    },
+                    "400": {$ref: "#/components/responses/ValidationError"},
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/api/allocations/{allocationId}/quiz": {
+            get: {
+                tags: ["Assignments"], summary: "Candidate allocation details; validates expiry",
+                parameters: [{name: "allocationId", in: "path", required: true, schema: {type: "string"}}],
+                responses: {
+                    "200": {description: "Quiz details, allocated email and expiry"},
+                    "403": {description: "Allocation expired"}, "404": {$ref: "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/api/allocations/{allocationId}": {
+            delete: {
+                tags: ["Assignments"], summary: "Delete an allocation",
+                parameters: [{name: "allocationId", in: "path", required: true, schema: {type: "string"}}],
+                responses: {
+                    "204": {description: "Allocation deleted"},
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/api/attempts/{attemptId}/answer": {
+            patch: {
+                tags: ["Results"], summary: "Autosave one selected answer in the whole attempt",
+                parameters: [{name: "attemptId", in: "path", required: true, schema: {type: "string"}}],
+                requestBody: {
+                    required: true,
+                    content: {"application/json": {schema: {$ref: "#/components/schemas/ResultAnswer"}}}
+                },
+                responses: {
+                    "200": {
+                        description: "Saved attempt",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
+                    "403": {description: "Allocation expired"}, "409": {description: "Submitted result is read-only"}
+                }
+            }
+        },
+        "/api/attempts/{attemptId}/close": {
+            post: {
+                tags: ["Results"], summary: "Mark an unfinished attempt closed without losing saved answers",
+                parameters: [{name: "attemptId", in: "path", required: true, schema: {type: "string"}}],
+                responses: {
+                    "200": {
+                        description: "Whole saved attempt",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    }
+                }
+            }
+        },
         "/api/health": {
             get: {
                 tags: ["Health"],
@@ -246,11 +328,72 @@ export const openApiDocument = {
                 },
             },
         },
+        "/api/assignments/{assignmentId}/quiz": {
+            get: {
+                tags: ["Assignments"], summary: "Get candidate quiz details without answers",
+                parameters: [{name: "assignmentId", in: "path", required: true, schema: {type: "string"}}],
+                responses: {
+                    "200": {
+                        description: "Quiz details",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizInfo"}}}
+                    },
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/api/attempts": {
+            post: {
+                tags: ["Results"], summary: "Start a quiz and save the presented questions and answer key",
+                requestBody: {
+                    required: true, content: {
+                        "application/json": {
+                            schema: {
+                                type: "object", required: ["assignmentId"], additionalProperties: false,
+                                properties: {
+                                    candidateid: {type: "string"},
+                                    assignmentId: {type: "string"},
+                                    allocationId: {type: "string"}
+                                },
+                                description: "Provide allocationId or candidateid. Allocated identity is taken from the saved normalized email."
+                            }
+                        }
+                    }
+                },
+                responses: {
+                    "201": {
+                        description: "Attempt snapshot created; correct answers withheld",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
+                    "400": {$ref: "#/components/responses/ValidationError"},
+                    "404": {$ref: "#/components/responses/NotFound"},
+                    "409": {$ref: "#/components/responses/Conflict"}
+                }
+            }
+        },
+        "/api/attempts/{attemptId}": {
+            parameters: [{name: "attemptId", in: "path", required: true, schema: {type: "string"}}],
+            get: {
+                tags: ["Results"], summary: "Resume a quiz or read its immutable result and snapshots",
+                responses: {
+                    "200": {
+                        description: "Attempt; correct answers appear only after submission",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            },
+            delete: {
+                tags: ["Results"], summary: "Delete one whole candidate attempt",
+                responses: {"204": {description: "Attempt deleted"}, "404": {$ref: "#/components/responses/NotFound"}}
+            }
+        },
         "/api/results": {
             get: {
                 tags: ["Results"],
-                summary: "List stored results",
+                summary: "List whole candidate attempts, including drafts and closed sessions",
                 parameters: [
+                    {name: "attemptId", in: "query", schema: {type: "string"}},
+                    {name: "email", in: "query", schema: {type: "string"}},
                     {
                         name: "candidateid",
                         in: "query",
@@ -281,7 +424,7 @@ export const openApiDocument = {
                 tags: ["Results"],
                 summary: "Grade and store an assignment submission",
                 description:
-                    "Submit exactly one answer for every question in the assignment.",
+                    "Candidates submit attemptId and exactly one answer per saved question. Grading uses the server snapshot with an 80 percent pass mark. Completed attempts return the original result. The legacy candidateid/assignmentId payload is also supported.",
                 requestBody: {
                     required: true,
                     content: {
@@ -291,11 +434,15 @@ export const openApiDocument = {
                     },
                 },
                 responses: {
+                    "200": {
+                        description: "Previously submitted attempt; result unchanged",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/QuizAttempt"}}}
+                    },
                     "201": {
                         description: "Submission graded and stored",
                         content: {
                             "application/json": {
-                                schema: {$ref: "#/components/schemas/GradedSubmission"},
+                                schema: {anyOf: [{$ref: "#/components/schemas/GradedSubmission"}, {$ref: "#/components/schemas/QuizAttempt"}]},
                             },
                         },
                     },
@@ -306,6 +453,27 @@ export const openApiDocument = {
             },
         },
         "/api/results/{resultId}": {
+            get: {
+                tags: ["Results"], summary: "Admin read-only review of a whole attempt",
+                parameters: [
+                    {
+                        name: "resultId",
+                        in: "path",
+                        required: true,
+                        schema: {type: "string"},
+                        description: "The unique attemptId for GET"
+                    },
+                    {name: "candidateid", in: "query", schema: {type: "string"}},
+                    {name: "submittedAt", in: "query", schema: {type: "string", format: "date-time"}}
+                ],
+                responses: {
+                    "200": {
+                        description: "Entire saved assignment; composite keys checked when supplied",
+                        content: {"application/json": {schema: {$ref: "#/components/schemas/CandidateResult"}}}
+                    },
+                    "404": {$ref: "#/components/responses/NotFound"}
+                }
+            },
             delete: {
                 tags: ["Results"],
                 summary: "Delete a stored result",
@@ -438,7 +606,7 @@ export const openApiDocument = {
                     answer_selected: {type: "string", enum: ["a", "b", "c", "d"]},
                 },
             },
-            ResultSubmission: {
+            LegacyResultSubmission: {
                 type: "object",
                 required: ["candidateid", "assignmentId", "answers"],
                 properties: {
@@ -451,23 +619,88 @@ export const openApiDocument = {
                     },
                 },
             },
-            CandidateResult: {
-                type: "object",
-                required: [
-                    "candidateid",
-                    "assignmentId",
-                    "question_id",
-                    "answer_selected",
-                    "result",
-                ],
+            ResultSubmission: {
+                oneOf: [{$ref: "#/components/schemas/LegacyResultSubmission"}, {
+                    type: "object", required: ["attemptId", "answers"], additionalProperties: false,
+                    properties: {
+                        attemptId: {type: "string"},
+                        answers: {type: "array", minItems: 1, items: {$ref: "#/components/schemas/ResultAnswer"}}
+                    }
+                }]
+            },
+            QuizInfo: {
+                type: "object", required: ["assignmentId", "assignmentName", "level", "totalQuestions", "passPercent"],
                 properties: {
-                    _id: {type: "string"},
-                    candidateid: {type: "string"},
-                    assignmentId: {type: "string"},
-                    question_id: {type: "string"},
-                    answer_selected: {type: "string", enum: ["a", "b", "c", "d"]},
-                    result: {type: "boolean"},
-                },
+                    assignmentId: {type: "string"}, assignmentName: {type: "string"},
+                    level: {type: "string", enum: ["Beginner", "Intermediate", "Advanced"]},
+                    totalQuestions: {type: "integer"}, passPercent: {type: "number", enum: [80]}
+                }
+            },
+            QuizQuestion: {
+                type: "object", required: ["question_id", "category", "question", "choice"],
+                properties: {
+                    question_id: {type: "string"}, category: {type: "string"}, question: {type: "string"},
+                    choice: {$ref: "#/components/schemas/Choice"},
+                    answer: {
+                        type: "string",
+                        enum: ["a", "b", "c", "d"],
+                        description: "Withheld before submission on candidate endpoints; admin review includes saved keys"
+                    },
+                    answer_selected: {type: "string", enum: ["a", "b", "c", "d"]}, result: {type: "boolean"}
+                }
+            },
+            QuizAttempt: {
+                allOf: [{$ref: "#/components/schemas/QuizInfo"}, {
+                    type: "object",
+                    required: ["attemptId", "candidateid", "email", "attempt", "status", "startedAt", "lastSavedAt", "questions"],
+                    properties: {
+                        _id: {type: "string"},
+                        attemptId: {type: "string"},
+                        allocationId: {type: "string"},
+                        candidateid: {type: "string"},
+                        email: {type: "string"},
+                        attempt: {type: "integer"},
+                        attemptCount: {
+                            type: "integer",
+                            description: "Actual stored attempts for this email/assignment group"
+                        },
+                        status: {type: "string", enum: ["in_progress", "closed", "submitted"]},
+                        startedAt: {type: "string", format: "date-time"},
+                        lastSavedAt: {type: "string", format: "date-time"},
+                        submittedAt: {type: "string", format: "date-time"},
+                        closedAt: {type: "string", format: "date-time"},
+                        correctAnswers: {type: "integer"},
+                        scorePercent: {type: "number"},
+                        passed: {type: "boolean"},
+                        migrationNote: {type: "string"},
+                        questions: {type: "array", items: {$ref: "#/components/schemas/QuizQuestion"}}
+                    }
+                }]
+            },
+            CandidateResult: {$ref: "#/components/schemas/QuizAttempt"},
+            AllocationInput: {
+                type: "object", required: ["assignmentId", "email", "expires", "sendmail"], additionalProperties: false,
+                properties: {
+                    assignmentId: {type: "string"}, email: {type: "string", format: "email"},
+                    expires: {
+                        type: "string",
+                        format: "date",
+                        description: "ISO calendar date; valid through that Europe/London day"
+                    },
+                    sendmail: {
+                        type: "boolean",
+                        description: "Preference only. No email provider is configured; send the allocation link manually."
+                    }
+                }
+            },
+            Allocation: {
+                type: "object",
+                required: ["allocationId", "assignmentId", "email", "expires", "sendmail", "createddate"],
+                properties: {
+                    allocationId: {type: "string"}, assignmentId: {type: "string"}, assignmentName: {type: "string"},
+                    email: {type: "string", format: "email"}, expires: {type: "string", format: "date-time"},
+                    sendmail: {type: "boolean"}, createddate: {type: "string", format: "date-time"}
+                }
             },
             GradedSubmission: {
                 type: "object",
@@ -484,10 +717,12 @@ export const openApiDocument = {
                     assignmentId: {type: "string"},
                     totalQuestions: {type: "integer"},
                     correctAnswers: {type: "integer"},
-                    scorePercent: {type: "integer", minimum: 0, maximum: 100},
+                    scorePercent: {type: "number", minimum: 0, maximum: 100},
+                    attemptId: {type: "string"}, submittedAt: {type: "string", format: "date-time"},
+                    passPercent: {type: "number", enum: [80]}, passed: {type: "boolean"},
                     results: {
                         type: "array",
-                        items: {$ref: "#/components/schemas/CandidateResult"},
+                        items: {$ref: "#/components/schemas/QuizQuestion"},
                     },
                 },
             },

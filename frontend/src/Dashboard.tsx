@@ -28,7 +28,7 @@ export default function Dashboard() {
                         totalQuestions: questions.length,
                         activeQuestions: questions.filter((question) => question.active).length,
                         totalAssignments: assignments.length,
-                        totalSubmissions: results.length
+                        totalSubmissions: results.filter((result) => result.status === "submitted").length
                     });
                 }
             } catch (error: unknown) {
@@ -68,14 +68,19 @@ export default function Dashboard() {
                             <dd>{summary.totalSubmissions}</dd>
                         </div>
                     </dl>
-                    <p className="hint">Submissions count stored answers. A quiz with three answers adds three
-                        submissions.</p>
+                    <p className="hint">Submissions count completed candidate attempts. Drafts and closed quizzes are
+                        saved separately in the candidate assignments view.</p>
                 </>
             )}
             <section className="next-step" aria-labelledby="question-bank-heading">
                 <h2 id="question-bank-heading">Manage your question bank</h2>
                 <p>Browse questions by category, change their status or delete unused questions.</p>
                 <Link to="/questions">View question bank</Link>
+            </section>
+            <section className="next-step" aria-labelledby="candidate-management-heading">
+                <h2 id="candidate-management-heading">Manage candidates</h2>
+                <p><Link to="/allocations">Allocate an assignment</Link> or <Link to="/candidate-results">review
+                    candidate assignments</Link>.</p>
             </section>
             <section className="next-step" aria-labelledby="assignments-heading">
                 <h2 id="assignments-heading">Manage your assignments</h2>

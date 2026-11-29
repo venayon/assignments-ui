@@ -20,10 +20,51 @@ export interface Assignment {
     questionIds: string[];
 }
 
-export interface CandidateResult {
-    candidateid: string;
+export interface Allocation {
+    allocationId: string;
     assignmentId: string;
+    assignmentName: string;
+    email: string;
+    expires: string;
+    sendmail: boolean;
+    createddate: string;
+}
+
+export interface QuizInfo {
+    assignmentId: string;
+    assignmentName: string;
+    level: Assignment["level"];
+    totalQuestions: number;
+    passPercent: number;
+    allocationId?: string;
+    email?: string;
+    expires?: string;
+}
+
+export interface CandidateQuestion {
     question_id: string;
-    answer_selected: Answer;
-    result: boolean;
+    category: string;
+    question: string;
+    choice: QuestionInput["choice"];
+    answer?: Answer;
+    answer_selected?: Answer;
+    result?: boolean;
+}
+
+export interface QuizAttempt extends QuizInfo {
+    _id?: string;
+    attemptId: string;
+    candidateid: string;
+    attempt: number;
+    attemptCount?: number;
+    status: "in_progress" | "closed" | "submitted";
+    startedAt: string;
+    lastSavedAt: string;
+    closedAt?: string;
+    migrationNote?: string;
+    submittedAt?: string;
+    correctAnswers?: number;
+    scorePercent?: number;
+    passed?: boolean;
+    questions: CandidateQuestion[];
 }

@@ -8,6 +8,8 @@ export default function Navbar() {
                 <NavLink to="/questions" end>Question bank</NavLink>
                 <NavLink to="/questions/new">Create question</NavLink>
                 <NavLink to="/assignments">Assignments</NavLink>
+                <NavLink to="/allocations">Allocate assignment</NavLink>
+                <NavLink to="/candidate-results">Candidate assignments</NavLink>
             </div>
         </nav>
     );

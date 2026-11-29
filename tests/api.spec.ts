@@ -155,7 +155,7 @@ test("assignments can be created, read, updated, and deleted", async ({request})
     }
 });
 
-test("submissions are graded and persisted per question", async ({request}) => {
+test("submissions are graded and persisted as one entire candidate attempt", async ({request}) => {
     const candidateid = `TEST-${randomUUID()}`;
     const firstQuestionId = `TEST-${randomUUID()}`;
     const secondQuestionId = `TEST-${randomUUID()}`;
@@ -226,14 +226,14 @@ test("submissions are graded and persisted per question", async ({request}) => {
                 })
             ])
         );
-        createdResultIds = submission.results.map(
-            (result: { _id: string }) => result._id
-        );
+        createdResultIds = [submission._id];
 
         const savedResponse = await request.get(
             `/api/results?candidateid=${candidateid}&assignmentId=${assignmentId}`
         );
-        expect(await savedResponse.json()).toHaveLength(2);
+        const savedAttempts = await savedResponse.json();
+        expect(savedAttempts).toHaveLength(1);
+        expect(savedAttempts[0].questions).toHaveLength(2);
     } finally {
         for (const resultId of createdResultIds) {
             const deleteResponse = await request.delete(`/api/results/${resultId}`);

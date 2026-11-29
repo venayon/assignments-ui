@@ -111,8 +111,10 @@ test.describe("manage assignments", () => {
         const start = row.getByRole("link", {name: "Start Quiz: React fundamentals", exact: true});
         await expect(start).toHaveAttribute("href", `/assignments/${assignmentId}/run`);
         await start.click();
-        await expect(page.getByRole("heading", {name: "Quiz not available yet", exact: true})).toBeVisible();
-        await page.getByRole("link", {name: "Return to assignments", exact: true}).click();
+        await expect(page.getByRole("heading", {name: "React fundamentals", exact: true})).toBeVisible();
+        await expect(page.getByLabel("Candidate ID", {exact: true})).toBeVisible();
+        await expect(page.getByRole("navigation")).toHaveCount(0);
+        await page.goto("/assignments");
         await page.reload();
         await expect(row.getByRole("cell", {name: "React fundamentals", exact: true})).toBeVisible();
     });

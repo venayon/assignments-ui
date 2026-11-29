@@ -1,0 +1,51 @@
+import json
+import time
+import sys
+
+import requests
+
+API_URL = "http://localhost:3001/api/questions"   # <-- change me
+API_KEY = "YOUR_API_KEY"                              # <-- change me
+DELAY_SECONDS = 2                                     # pause between posts
+
+
+def load_questions(path: str) -> list[dict]:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def post_question(question: dict) -> requests.Response:
+    headers = {
+        "Content-Type": "application/json"
+    }
+    return requests.post(API_URL, headers=headers, json=question, timeout=15)
+
+
+def main(path: str = "questions.json") -> int:
+    questions = load_questions(path)
+    failures = 0
+
+    for i, q in enumerate(questions, start=1):
+        qid = q.get("question_id", f"#{i}")
+        try:
+            resp = post_question(q)
+        except requests.RequestException as exc:
+            print(f"[{i}/{len(questions)}] {qid} -> REQUEST ERROR: {exc}")
+            failures += 1
+            continue
+
+        if resp.ok:
+            print(f"[{i}/{len(questions)}] {qid} -> {resp.status_code} OK")
+        else:
+            print(f"[{i}/{len(questions)}] {qid} -> {resp.status_code} FAIL: {resp.text[:200]}")
+            failures += 1
+
+        if i < len(questions):
+            time.sleep(DELAY_SECONDS)
+
+    print(f"\nDone. {len(questions) - failures} succeeded, {failures} failed.")
+    return 0 if failures == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "questions.json"))

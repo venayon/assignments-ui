@@ -53,7 +53,10 @@
 ## Current Frontend Routes
 
 1. / — Dashboard. Total submissions counts submitted whole attempts, not answer rows.
-2. /questions — Question bank, category filter, active toggle and deletion.
+2. /questions — Question bank, category filter, active toggle and deletion. Paginate the filtered list in the browser
+   (10 questions by default, with 10/25/50 options), with Previous/Next controls and page/range totals. Reset to page 1
+   when category or page size changes; clamp to the last remaining page after deletion. The questions API still returns
+   the full list for existing consumers.
 3. /questions/new — Controlled creation form with automatic IDs and five category options.
 4. /assignments — Assignment list/create form, active question selection and generic Start Quiz links.
 5. /allocations — Allocation form with exactly four user fields: assignment dropdown, email, expiry calendar with a

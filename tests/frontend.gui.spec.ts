@@ -93,23 +93,27 @@ test.describe("question bank with the live API", () => {
     test("renders the table and filters by category", async ({page}) => {
         await page.goto("/questions");
         await expect(page.getByRole("columnheader", {name: "Question", exact: true})).toBeVisible();
+        await page.getByLabel("Filter by category").selectOption(`Other ${category}`);
         await expect(page.getByRole("rowheader", {name: otherQuestionId, exact: true})).toBeVisible();
         await page.getByLabel("Filter by category").selectOption(category);
         await expect(page.getByRole("rowheader", {name: questionId, exact: true})).toBeVisible();
         await expect(page.getByRole("rowheader", {name: otherQuestionId, exact: true})).toHaveCount(0);
         await expect(page.getByRole("row")).toHaveCount(2);
         await page.getByLabel("Filter by category").selectOption("");
-        await expect(page.getByRole("rowheader", {name: otherQuestionId, exact: true})).toBeVisible();
+        await expect(page.getByLabel("Filter by category")).toHaveValue("");
+        await expect(page.getByRole("navigation", {name: "Question pagination"})).toContainText("Page 1 of");
     });
 
     test("toggles active status and persists it after reload", async ({page, request}) => {
         await page.goto("/questions");
+        await page.getByLabel("Filter by category").selectOption(category);
         const row = page.getByRole("row").filter({has: page.getByRole("rowheader", {name: questionId, exact: true})});
         await row.getByRole("button", {name: `Deactivate ${questionId}`, exact: true}).click();
         await expect(row.getByRole("cell", {name: "Inactive", exact: true})).toBeVisible();
         expect(await (await request.get(`/api/questions/${questionId}`)).json()).toMatchObject({active: false});
 
         await page.reload();
+        await page.getByLabel("Filter by category").selectOption(category);
         await expect(row.getByRole("cell", {name: "Inactive", exact: true})).toBeVisible();
         await row.getByRole("button", {name: `Activate ${questionId}`, exact: true}).click();
         await expect(row.getByRole("cell", {name: "Active", exact: true})).toBeVisible();
@@ -125,6 +129,7 @@ test.describe("question bank with the live API", () => {
         await expect(page.getByText("No questions found.", {exact: true})).toBeVisible();
         await expect(page.getByLabel("Filter by category")).toHaveValue(category);
         await page.getByLabel("Filter by category").selectOption("");
+        await page.getByLabel("Filter by category").selectOption(`Other ${category}`);
         await expect(page.getByRole("rowheader", {name: otherQuestionId, exact: true})).toBeVisible();
         expect((await request.get(`/api/questions/${questionId}`)).status()).toBe(404);
     });
@@ -137,6 +142,7 @@ test.describe("question bank with the live API", () => {
         });
         expect(response.status()).toBe(201);
         await page.goto("/questions");
+        await page.getByLabel("Filter by category").selectOption(category);
         await page.getByRole("button", {name: `Delete ${questionId}`, exact: true}).click();
         await expect(page.getByRole("alert")).toHaveText("Question is used by an assignment and cannot be deleted");
         await expect(page.getByRole("rowheader", {name: questionId, exact: true})).toBeVisible();
@@ -148,6 +154,7 @@ test.describe("question bank with the live API", () => {
             status: 500, json: {error: "Could not save question"}
         }));
         await page.goto("/questions");
+        await page.getByLabel("Filter by category").selectOption(category);
         const row = page.getByRole("row").filter({has: page.getByRole("rowheader", {name: questionId, exact: true})});
         await row.getByRole("button", {name: `Deactivate ${questionId}`, exact: true}).click();
         await expect(page.getByRole("alert")).toHaveText("Could not save question");
